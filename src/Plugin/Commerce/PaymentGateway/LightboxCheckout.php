@@ -74,13 +74,18 @@ class LightboxCheckout extends OffsitePaymentGatewayBase {
    * @return array
    *   The form array to return.
    */
-  public function buildConfigurationForm(array $form, FormStateInterface $form_state) {
+  public function buildConfigurationForm(
+    array $form,
+    FormStateInterface $form_state
+  ) {
     $form = parent::buildConfigurationForm($form, $form_state);
 
     $form['realex_server_url'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Global Payments Server URL'),
-      '#description' => $this->t('Global Payments Server URL for payment requests.'),
+      '#description' => $this->t(
+        'Global Payments Server URL for payment requests.'
+      ),
       '#default_value' => $this->configuration['realex_server_url'],
       '#required' => TRUE,
     ];
@@ -88,7 +93,9 @@ class LightboxCheckout extends OffsitePaymentGatewayBase {
     $form['realex_merchant_id'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Global Payments Merchant ID'),
-      '#description' => $this->t('This is the Merchant ID provided by Global Payments.'),
+      '#description' => $this->t(
+        'This is the Merchant ID provided by Global Payments.'
+      ),
       '#default_value' => $this->configuration['realex_merchant_id'],
       '#required' => TRUE,
     ];
@@ -104,7 +111,9 @@ class LightboxCheckout extends OffsitePaymentGatewayBase {
     $form['realex_shared_secret'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Global Payments Shared Secret'),
-      '#description' => $this->t('This is the shared secret provided by Global Payments.'),
+      '#description' => $this->t(
+        'This is the shared secret provided by Global Payments.'
+      ),
       '#default_value' => $this->configuration['realex_shared_secret'],
       '#required' => TRUE,
     ];
@@ -131,7 +140,10 @@ class LightboxCheckout extends OffsitePaymentGatewayBase {
    * @param \Drupal\Core\Form\FormStateInterface $form_state
    *   The form state.
    */
-  public function submitConfigurationForm(array &$form, FormStateInterface $form_state) {
+  public function submitConfigurationForm(
+    array &$form,
+    FormStateInterface $form_state
+  ) {
     parent::submitConfigurationForm($form, $form_state);
     if (!$form_state->getErrors()) {
       $values = $form_state->getValue($form['#parents']);
@@ -146,6 +158,8 @@ class LightboxCheckout extends OffsitePaymentGatewayBase {
   /**
    * Process the payment response.
    *
+   * Note: This function will also be hit upon return from the redirect-method.
+   *
    * @param \Drupal\commerce_order\Entity\OrderInterface $order
    *   The order.
    * @param \Symfony\Component\HttpFoundation\Request $request
@@ -154,6 +168,7 @@ class LightboxCheckout extends OffsitePaymentGatewayBase {
    * @throws \Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException
    * @throws \Drupal\Component\Plugin\Exception\PluginNotFoundException
    * @throws \Drupal\Core\Entity\EntityStorageException
+   * @throws \Drupal\Core\TempStore\TempStoreException
    */
   public function onReturn(OrderInterface $order, Request $request) {
     // Get Payment ID from Request.
@@ -162,26 +177,39 @@ class LightboxCheckout extends OffsitePaymentGatewayBase {
       $this->payableItemId = $payable_item_id;
       $this->paymentSharedTempStore = \Drupal::service('tempstore.shared')
         ->get('commerce_realex');
-      $payable_item_class = $this->paymentSharedTempStore->get($payable_item_id)['class'];
-      $this->payableItem = $payable_item_class::createFromPaymentSharedTempStore($payable_item_id);
+      $payable_item_class = $this->paymentSharedTempStore->get(
+        $payable_item_id
+      )['class'];
+      $this->payableItem = $payable_item_class::createFromPaymentTempStore(
+        $payable_item_id
+      );
     }
     catch (\Exception $e) {
       \Drupal::logger('commerce_realex')->error($e->getMessage());
     }
+
     // Only Process completed Payments.
     if ($this->payableItem->getValue('payment_complete') !== TRUE) {
+      // Delete used payableItem from temp store.
+      $this->payableItem->deleteFromPaymentTempStore($this->payableItemId);
+
       throw new PaymentGatewayException('Payment failed!');
     }
 
     $payment_storage = $this->entityTypeManager->getStorage('commerce_payment');
-    $payment = $payment_storage->create([
-      'state' => 'completed',
-      'amount' => $order->getTotalPrice(),
-      'payment_gateway' => $this->parentEntity->id(),
-      'order_id' => $order->id(),
-      'remote_id' => $this->payableItem->getValue('authCode'),
-      'remote_state' => $request->request->get('remote_state'),
-    ]);
+    $payment = $payment_storage->create(
+      [
+        'state' => 'completed',
+        'amount' => $order->getTotalPrice(),
+        'payment_gateway' => $this->parentEntity->id(),
+        'order_id' => $order->id(),
+        'remote_id' => $this->payableItem->getValue('authCode'),
+        'remote_state' => $request->request->get('remote_state'),
+      ]
+    );
+
+    // Delete used payableItem from temp store.
+    $this->payableItem->deleteFromPaymentTempStore($this->payableItemId);
 
     $payment->save();
   }

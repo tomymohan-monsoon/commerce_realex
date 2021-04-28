@@ -25,11 +25,14 @@ class RedirectCheckoutForm extends PaymentOffsiteForm {
    * @return array
    *   The redirect form.
    *
-   * @throws \Drupal\Core\TempStore\TempStoreException
    * @throws \Drupal\Core\TypedData\Exception\MissingDataException
    * @throws \Drupal\commerce\Response\NeedsRedirectException
+   * @throws \Drupal\Core\TempStore\TempStoreException
    */
-  public function buildConfigurationForm(array $form, FormStateInterface $form_state) {
+  public function buildConfigurationForm(
+    array $form,
+    FormStateInterface $form_state
+  ) {
     $form = parent::buildConfigurationForm($form, $form_state);
 
     /** @var \Drupal\commerce_payment\Entity\PaymentInterface $payment */
@@ -45,7 +48,7 @@ class RedirectCheckoutForm extends PaymentOffsiteForm {
 
     $plugin = $payment->getPaymentGateway()->getPlugin();
 
-    $payable = new PayableItem();
+    $payable = new PayableItem(\Drupal::service('tempstore.shared'));
     // Setup Custom Values on the Payable.
     $payable->setValue('payable_amount', $payment->getAmount()->getNumber());
     $payable->setValue('payable_currency', $currency_code);
@@ -63,14 +66,19 @@ class RedirectCheckoutForm extends PaymentOffsiteForm {
     $payable->setValue('country', $address->get('country_code'));
     $payable->setValue('commerce_order_mail', $order->get('mail'));
 
+    // Meta Data.
     $payable->setValue('commerce_order_id', $order->id());
     $payable->setValue('payable_uid', $order->getCustomerId());
+    $payable->setValue('link_used', FALSE);
 
     $data = [];
-    $temp_store_key = $payable->saveSharedTempStore();
+    $temp_store_key = $payable->saveTempStore();
 
     // Redirect to Payment Form.
-    $url = Url::fromRoute('commerce_realex.payment_form', ['payable_item_id' => $temp_store_key]);
+    $url = Url::fromRoute(
+      'commerce_realex.payment_form',
+      ['payable_item_id' => $temp_store_key]
+    );
 
     return $this->buildRedirectForm(
       $form,

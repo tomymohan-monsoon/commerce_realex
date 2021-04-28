@@ -8,8 +8,6 @@ use GlobalPayments\Api\Services\HostedService;
 use GlobalPayments\Api\ServicesConfig;
 use Symfony\Component\HttpFoundation\Response;
 
-// @todo ROAD-MAP use CrmPayableItemInterface formally
-
 /**
  * Controller to handle RealexHpp Response.
  */
@@ -67,8 +65,12 @@ class RealexHppResponse extends ControllerBase {
       $this->payableItemId = $payable_item_id;
       $this->paymentSharedTempStore = \Drupal::service('tempstore.shared')
         ->get('commerce_realex');
-      $payable_item_class = $this->paymentSharedTempStore->get($payable_item_id)['class'];
-      $this->payableItem = $payable_item_class::createFromPaymentSharedTempStore($payable_item_id);
+      $payable_item_class = $this->paymentSharedTempStore->get(
+        $payable_item_id
+      )['class'];
+      $this->payableItem = $payable_item_class::createFromPaymentTempStore(
+        $payable_item_id
+      );
     }
     catch (\Exception $e) {
       \Drupal::logger('commerce_realex')->error($e->getMessage());
@@ -117,40 +119,50 @@ class RealexHppResponse extends ControllerBase {
 
     // Retrieve object representing temporary record from
     // paymentSharedTempStore.
-    $payable_item_class = $this->paymentSharedTempStore->get($this->payableItemId)['class'];
+    $payable_item_class = $this->paymentSharedTempStore->get(
+      $this->payableItemId
+    )['class'];
     /* @var \Drupal\commerce_realex\PayableItemInterface */
-    $this->payableItem = $payable_item_class::createFromPaymentSharedTempStore($this->payableItemId);
+    $this->payableItem = $payable_item_class::createFromPaymentTempStore(
+      $this->payableItemId
+    );
 
     // Check stuff is OK.
     if ($result == '00') {
       \Drupal::logger('realex success')
-        ->error('we have a successful transaction');
+        ->info('we have a successful transaction');
       // Display a message.
       // @todo - Allow user to override this.
-      $currency_formatter = \Drupal::service('commerce_price.currency_formatter');
-      $payment_amount_formatted = $currency_formatter->format($this->payableItem->getValue('payable_amount'), $this->payableItem->getValue('payable_currency'));
-      $display_message = $this->t('Thank you for your payment of @payment_amount.', ['@payment_amount' => $payment_amount_formatted]);
+      $currency_formatter = \Drupal::service(
+        'commerce_price.currency_formatter'
+      );
+      $payment_amount_formatted = $currency_formatter->format(
+        $this->payableItem->getValue('payable_amount'),
+        $this->payableItem->getValue('payable_currency')
+      );
+      $display_message = $this->t(
+        'Thank you for your payment of @payment_amount.',
+        ['@payment_amount' => $payment_amount_formatted]
+      );
       \Drupal::messenger()->addStatus($display_message);
 
       // Update PayableItem in temp store.
       $this->payableItem->setValue('payment_complete', TRUE);
       $this->payableItem->setValue('authCode', $authCode);
       $this->payableItem->setValue('message', $globalPaymentsMessage);
-      $this->payableItem->saveSharedTempStore($this->payableItemId);
+      $this->payableItem->saveTempStore($this->payableItemId);
 
       return $this->redirectBack($realex_config['realex_payment_method'], TRUE);
     }
 
     // Otherwise something went wrong with payment.
     //
-    // @todo tell the user the outcome!
-    // @todo get human-readable message from realex response
-    // @todo take action based on which realex response we get
-    // @todo - invalid card details
-    // @todo - set message, redirect to payment form to attempt again?
-    // @todo - handle other types of failure, more specific?
     // Fallback message if no other remedial action has already been taken.
     // Store the response and redirect to callback.
+    //
+    // @todo take action based on which realex response we get
+    // @todo - invalid card details
+    // @todo - handle other types of failure, more specific?
     $this->paymentFailureTempStore = \Drupal::service('tempstore.shared')
       ->get('commerce_realex_failure');
     $this->paymentFailureTempStore->set('payment', $parsedResponse);
@@ -187,9 +199,12 @@ class RealexHppResponse extends ControllerBase {
     // a redirect.
     if ($method === 'redirect') {
       if ($success) {
-        $url = Url::fromRoute($callback,
+        $url = Url::fromRoute(
+          $callback,
           [
-            'commerce_order' => $this->payableItem->getValue('commerce_order_id'),
+            'commerce_order' => $this->payableItem->getValue(
+              'commerce_order_id'
+            ),
             'step' => 'payment',
           ],
           [
@@ -199,7 +214,8 @@ class RealexHppResponse extends ControllerBase {
         );
       }
       else {
-        $url = Url::fromRoute($callback,
+        $url = Url::fromRoute(
+          $callback,
           [
             'payable_item_id' => $this->payableItemId,
           ],
@@ -209,7 +225,8 @@ class RealexHppResponse extends ControllerBase {
         );
       }
       $html = '<style type="text/css">body {display: none;}</style>';
-      $html .= '<script type="text/javascript"> window.location = "' . $url->toString() . '";</script>';
+      $html .= '<script type="text/javascript"> window.location = "' . $url->toString(
+        ) . '";</script>';
 
       $response = new Response(
         $html,
@@ -223,7 +240,8 @@ class RealexHppResponse extends ControllerBase {
     \Drupal::logger('realex redirect')->notice('doing lightbox redirect');
 
     // We'll make Lightbox the default for now.
-    return $this->redirect($callback,
+    return $this->redirect(
+      $callback,
       [
         'commerce_order' => $this->payableItem->getValue('commerce_order_id'),
         'step' => 'payment',

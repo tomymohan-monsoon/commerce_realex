@@ -35,3 +35,11 @@ commerce_realex.payment_retry:
     _controller: 'Drupal\commerce_realex\Controller\PaymentFailure::retryPayment'
   requirements:
     _permission: 'access content'
+
+commerce_realex.link_invalid:
+  path: '/commerce-realex-payment/invalid'
+  defaults:
+    _controller: '\Drupal\commerce_realex\Controller\InvalidLinkController::invalidLink'
+    _title: 'Link invalid or expired'
+  requirements:
+    _permission: 'access content'

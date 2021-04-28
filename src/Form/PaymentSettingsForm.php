@@ -73,9 +73,18 @@ class PaymentSettingsForm extends ConfigFormBase {
    */
   public function submitForm(array &$form, FormStateInterface $form_state) {
     $config = $this->config('commerce_realex.settings');
-    $config->set('realex_server_url', $form_state->getValue('realex_server_url'));
-    $config->set('realex_merchant_id', $form_state->getValue('realex_merchant_id'));
-    $config->set('realex_shared_secret', $form_state->getValue('realex_shared_secret'));
+    $config->set(
+      'realex_server_url',
+      $form_state->getValue('realex_server_url')
+    );
+    $config->set(
+      'realex_merchant_id',
+      $form_state->getValue('realex_merchant_id')
+    );
+    $config->set(
+      'realex_shared_secret',
+      $form_state->getValue('realex_shared_secret')
+    );
     $config->save();
     parent::submitForm($form, $form_state);
   }

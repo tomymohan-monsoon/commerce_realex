@@ -18,7 +18,7 @@ use Symfony\Component\HttpFoundation\Response;
 class RealexHppRequest extends ControllerBase {
 
   /**
-   * The shared payment temp-store.
+   * The shared payment temp store.
    *
    * @var \Drupal\Core\TempStore\SharedTempStore
    */
@@ -52,11 +52,40 @@ class RealexHppRequest extends ControllerBase {
       $this->payableItemId = $payable_item_id;
       $this->paymentSharedTempStore = \Drupal::service('tempstore.shared')
         ->get('commerce_realex');
-      $payable_item_class = $this->paymentSharedTempStore->get($payable_item_id)['class'];
-      $this->payableItem = $payable_item_class::createFromPaymentSharedTempStore($payable_item_id);
+      $payable_item_class = $this->paymentSharedTempStore->get(
+        $payable_item_id
+      )['class'];
+
+      // If $payable_item_class === NULL, payableItemID doesn't exist in Shared
+      // Temp Store => redirect to page stating link is invalid.
+      if ($payable_item_class === NULL) {
+        \Drupal::logger('commerce_realex')->notice(
+          'Invalid Realex Payment link detected: $payable_item_class === NULL in RealexHppRequest for $payable_item_id: @payable_item_id',
+          ['@payable_item_id' => $payable_item_id]
+        );
+
+        return $this->redirect('commerce_realex.link_invalid');
+      }
+
+      $this->payableItem = $payable_item_class::createFromPaymentTempStore(
+        $payable_item_id
+      );
     }
     catch (\Exception $e) {
       \Drupal::logger('commerce_realex')->error($e->getMessage());
+    }
+
+    // If payableItem link is already used -> redirect to page stating link is
+    // invalid.
+    if ($this->payableItem->getValue('link_used')) {
+      \Drupal::logger('commerce_realex')->notice(
+        'Used Realex Payment link detected in RealexHppRequest for this->payable_item<br/><pre>' . print_r(
+          $this->payableItem,
+          TRUE
+        ) . '</pre>'
+      );
+
+      return $this->redirect('commerce_realex.link_invalid');
     }
 
     $realex_config = $this->payableItem->getValue('realex_config');
@@ -71,7 +100,6 @@ class RealexHppRequest extends ControllerBase {
     $config->merchantId = $realex_config['realex_merchant_id'];
     $config->accountId = $realex_config['realex_account'];
     $config->sharedSecret = $realex_config['realex_shared_secret'];
-    // @todo check config for sandbox or production.
     $config->serviceUrl = $realex_config['realex_server_url'];
 
     $config->hostedPaymentConfig = new HostedPaymentConfig();
@@ -81,33 +109,47 @@ class RealexHppRequest extends ControllerBase {
 
     // Add 3D Secure 2 Mandatory and Recommended Fields.
     $hostedPaymentData = new HostedPaymentData();
-    $hostedPaymentData->customerEmail = $this->payableItem->getValue('commerce_order_mail')
+    $hostedPaymentData->customerEmail = $this->payableItem->getValue(
+      'commerce_order_mail'
+    )
       ->getString();
     // Making the assumption that we don't have a phone number as it is often
     // not captured.
     $hostedPaymentData->customerPhoneMobile = '';
-    $hostedPaymentData->supplementaryData = addslashes(json_encode($supplementary_data));
+    $hostedPaymentData->supplementaryData = addslashes(
+      json_encode($supplementary_data)
+    );
     $hostedPaymentData->addressesMatch = FALSE;
-    $hostedPaymentData->customerNumber = $this->payableItem->getValue('payable_uid');
+    $hostedPaymentData->customerNumber = $this->payableItem->getValue(
+      'payable_uid'
+    );
 
     // Realex requires a numeric country code. The order has an alpha-2 code.
     $alpha_country_code = $this->payableItem->getValue('country')->getString();
     $numeric_country_code = $this->getCountryNumericCode($alpha_country_code);
 
     $billingAddress = new Address();
-    $billingAddress->streetAddress1 = $this->cleanString($this->payableItem->getValue('streetAddress1')
-      ->getString());
-    $billingAddress->streetAddress2 = $this->cleanString($this->payableItem->getValue('streetAddress2')
-      ->getString());
-    $billingAddress->streetAddress3 = $this->cleanString($this->payableItem->getValue('streetAddress3')
-      ->getString());
-    $billingAddress->city = $this->cleanString($this->payableItem->getValue('city')
-      ->getString());
-    $billingAddress->postalCode = $this->cleanString($this->payableItem->getValue('postalCode')
-      ->getString());
+    $billingAddress->streetAddress1 = $this->cleanString(
+      $this->payableItem->getValue('streetAddress1')
+        ->getString()
+    );
+    $billingAddress->streetAddress2 = $this->cleanString(
+      $this->payableItem->getValue('streetAddress2')
+        ->getString()
+    );
+    $billingAddress->streetAddress3 = $this->cleanString(
+      $this->payableItem->getValue('streetAddress3')
+        ->getString()
+    );
+    $billingAddress->city = $this->cleanString(
+      $this->payableItem->getValue('city')
+        ->getString()
+    );
+    $billingAddress->postalCode = $this->cleanString(
+      $this->payableItem->getValue('postalCode')
+        ->getString()
+    );
     $billingAddress->country = $numeric_country_code;
-
-    /* Shipping address is optional so not required.*/
 
     $payable_amount = $this->payableItem->getPayableAmount();
     $payable_currency = $this->payableItem->getPayableCurrency();
@@ -126,6 +168,9 @@ class RealexHppRequest extends ControllerBase {
       $response = new Response();
       $response->setContent($hppJson);
       $response->headers->set('Content-Type', 'application/json');
+
+      $this->payableItem->setValue('link_used', TRUE);
+      $this->payableItem->saveTempStore($this->payableItemId);
 
       return $response;
     }

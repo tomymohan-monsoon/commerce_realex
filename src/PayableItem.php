@@ -2,24 +2,19 @@
 
 namespace Drupal\commerce_realex;
 
+use Drupal\Core\TempStore\SharedTempStoreFactory;
+
 /**
  * Represents a Payable Item.
  */
 class PayableItem implements PayableItemInterface {
 
   /**
-   * The private temp-store.
+   * The shared payment temp store.
    *
-   * @var \Drupal\user\PrivateTempStore
+   * @var \Drupal\Core\TempStore\SharedTempStoreFactory
    */
-  protected $paymentTempStore;
-
-  /**
-   * The shared payment temp-store.
-   *
-   * @var \Drupal\Core\TempStore\SharedTempStore
-   */
-  protected $paymentSharedTempStore;
+  protected $sharedTempStoreFactory;
 
   /**
    * Array of key:value.
@@ -34,21 +29,21 @@ class PayableItem implements PayableItemInterface {
   protected $values;
 
   /**
-   * Constructor.
+   * Constructs a new PayableItem.
+   *
+   * @param \Drupal\Core\TempStore\SharedTempStoreFactory $temp_store_factory
+   *   The shared temporary storage factory.
    */
-  public function __construct() {
-    // @todo Use dependency injection to obtain these services.
-    $this->paymentTempStore = \Drupal::service('user.private_tempstore')
-      ->get('commerce_realex');
-    /** @var \Drupal\user\SharedTempStore */
-    $this->paymentSharedTempStore = \Drupal::service('tempstore.shared')
-      ->get('commerce_realex');
+  public function __construct(SharedTempStoreFactory $temp_store_factory) {
+    $this->sharedTempStoreFactory = $temp_store_factory;
   }
 
   /**
-   * {@inheritDoc}
+   * {@inheritdoc}
    */
   public function saveTempStore($uuid = NULL) {
+    $store = $this->sharedTempStoreFactory->get('commerce_realex');
+
     $uuid_service = \Drupal::service('uuid');
     if (!$uuid) {
       $uuid = $uuid_service->generate();
@@ -60,80 +55,21 @@ class PayableItem implements PayableItemInterface {
       'values' => $this->values,
     ];
 
-    // Save it to private temp store under the UUID "payment object" key.
-    $this->paymentTempStore->set($uuid, $storage_data);
+    // Save it to temp store under the UUID "payment object" key.
+    $store->set($uuid, $storage_data);
 
     return $uuid;
   }
 
   /**
-   * {@inheritDoc}
+   * {@inheritdoc}
    */
   public static function createFromPaymentTempStore(string $uuid) {
-    $payable = new static();
+    $payable = new static(\Drupal::service('tempstore.shared'));
 
-    $temp_item = $payable->paymentTempStore->get($uuid);
-
-    // @todo validate that the $temp_item['class'] matches __CLASS__
-    foreach ($temp_item['values'] as $key => $value) {
-      $payable->setValue($key, $value);
-    }
-
-    return $payable;
-  }
-
-  /**
-   * Save a PayableItem in SharedtempStore.
-   *
-   * We don't need to save anything about the Payment itself permanently.
-   * Items using this class can use the Realex Order ID as payment ID.
-   *
-   * @param string $uuid
-   *   The UUID of the PayableItem.
-   *
-   * @return string
-   *   The key the object was stored under in the Shared temp Store;
-   *
-   * @throws \Drupal\Core\TempStore\TempStoreException
-   *
-   * @todo ROAD MAP
-   *  - abstract some of this to a PermitInterface?
-   * @todo corresponding method to create from temp store, by UUID.
-   */
-  public function saveSharedTempStore($uuid = NULL) {
-    $uuid_service = \Drupal::service('uuid');
-    if (!$uuid) {
-      $uuid = $uuid_service->generate();
-    }
-
-    // Build temporary storage object from essential data.
-    $storage_data = [
-      'class' => __CLASS__,
-      'values' => $this->values,
-    ];
-
-    // Save it to private temp store under the UUID "payment object" key.
-    $this->paymentSharedTempStore->set($uuid, $storage_data);
-
-    return $uuid;
-  }
-
-  /**
-   * Retrieve a payable from Shared Temp Store.
-   *
-   * @param string $uuid
-   *   A UUID previously used to store data in the $paymentSharedTempStore.
-   *
-   * @return \Drupal\commerce_realex\PayableItem
-   *   The retrieved payable item.
-   *
-   * @todo ROAD-MAP
-   *   - formalize this in some interface, e.g. PayableItem
-   */
-  public static function createFromPaymentSharedTempStore(string $uuid) {
-    $payable = new static();
-
-    $temp_item = $payable->paymentSharedTempStore->get($uuid);
+    $temp_item = $payable->sharedTempStoreFactory->get('commerce_realex')->get(
+      $uuid
+    );
 
     // @todo validate that the $temp_item['class'] matches __CLASS__
     foreach ($temp_item['values'] as $key => $value) {
@@ -144,7 +80,15 @@ class PayableItem implements PayableItemInterface {
   }
 
   /**
-   * {@inheritDoc}
+   * {@inheritdoc}
+   */
+  public function deleteFromPaymentTempStore(string $uuid) {
+    $store = $this->sharedTempStoreFactory->get('commerce_realex');
+    $store->delete($uuid);
+  }
+
+  /**
+   * {@inheritdoc}
    */
   public function setValue($key, $value) {
     // @todo validation?
@@ -152,7 +96,7 @@ class PayableItem implements PayableItemInterface {
   }
 
   /**
-   * {@inheritDoc}
+   * {@inheritdoc}
    */
   public function getValue($key) {
     return $this->values[$key];

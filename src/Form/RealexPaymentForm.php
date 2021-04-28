@@ -48,7 +48,11 @@ class RealexPaymentForm extends FormBase {
   /**
    * {@inheritdoc}
    */
-  public function buildForm(array $form, FormStateInterface $form_state, $payable_item_id = NULL) {
+  public function buildForm(
+    array $form,
+    FormStateInterface $form_state,
+    $payable_item_id = NULL
+  ) {
     try {
       $this->payableItemId = $payable_item_id;
       // @todo - Generalise when new payments come on board.
@@ -59,6 +63,18 @@ class RealexPaymentForm extends FormBase {
     catch (\Exception $e) {
       \Drupal::logger('commerce_realex')->error($e->getMessage());
     }
+
+    // payableItemID doesn't exist in Shared Temp Store => redirect to page
+    // stating link is invalid.
+    if ($this->payableItem === NULL) {
+      \Drupal::logger('commerce_realex')->notice(
+        'Invalid Realex Payment link detected: this->payableItem === NULL in RealexPaymentForm for $payable_item_id: @payable_item_id',
+        ['@payable_item_id' => $payable_item_id]
+      );
+
+      return $this->redirect('commerce_realex.link_invalid');
+    }
+
     $form_fields = [];
 
     $payable = $this->payableItem['values'];
@@ -68,14 +84,19 @@ class RealexPaymentForm extends FormBase {
     $currency_formatter = \Drupal::service('commerce_price.currency_formatter');
     $form_fields['summary'] = [
       '#type' => 'item',
-      '#markup' => $currency_formatter->format($payable['payable_amount'], $payable['payable_currency']),
+      '#markup' => $currency_formatter->format(
+        $payable['payable_amount'],
+        $payable['payable_currency']
+      ),
       '#title' => $this->t('Summary:'),
     ];
 
     // Display a warning to wait until the redirect from Global Payments back to
     // the site is done.
     $form_fields['realex_warning'] = [
-      '#markup' => $this->t('Please wait until the payment has fully completed after filling out your credit card credentials.<br>This way you can be sure your order will be correctly processed by us.'),
+      '#markup' => $this->t(
+        'Please wait until the payment has fully completed after filling out your credit card credentials.<br>This way you can be sure your order will be correctly processed by us.'
+      ),
     ];
 
     $pay_button_id = Html::getUniqueId('realex-pay-button');
@@ -107,14 +128,18 @@ class RealexPaymentForm extends FormBase {
     ];
 
     // Prepare URLs which which rxp-js needs.
-    $request_url = Url::fromRoute('commerce_realex.payment_request',
+    $request_url = Url::fromRoute(
+      'commerce_realex.payment_request',
       ['payable_item_id' => $this->payableItemId],
-      ['absolute' => TRUE])
+      ['absolute' => TRUE]
+    )
       ->toString();
 
-    $response_url = Url::fromRoute('commerce_realex.payment_response',
+    $response_url = Url::fromRoute(
+      'commerce_realex.payment_response',
       ['payable_item_id' => $this->payableItemId],
-      ['absolute' => TRUE])
+      ['absolute' => TRUE]
+    )
       ->toString();
 
     $form['#attached']['drupalSettings']['realexPaymentForm'] = [

@@ -8,7 +8,7 @@ namespace Drupal\commerce_realex;
 interface PayableItemInterface {
 
   /**
-   * Save a PayableItem in the private user temp store.
+   * Save a PayableItem in the Shared Temp Store.
    *
    * We don't need to save anything about the Payment itself permanently.
    * Items using this class can use the Global Payments Order ID as payment ID.
@@ -17,21 +17,20 @@ interface PayableItemInterface {
    *   The key for the object to save.
    *
    * @return string
-   *   The key the object was stored under in the Private User temp Store;
+   *   The key the object was stored under in the Shared Temp Store.
    *
    * @throws \Drupal\Core\TempStore\TempStoreException
    *
    * @todo ROAD MAP
    *  - abstract some of this to a PermitInterface?
-   * @todo corresponding method to create from temp store, by UUID.
    */
   public function saveTempStore($uuid = NULL);
 
   /**
-   * Retrieve a payable from Private User Temp Store.
+   * Retrieve a payable from Shared Temp Store.
    *
    * @param string $uuid
-   *   A UUID previously used to store data in the $paymentTempStore.
+   *   A UUID previously used to store data in the Shared Temp Store.
    *
    * @return \Drupal\commerce_realex\PayableItem
    *   A Global Payments payable item.
@@ -40,6 +39,16 @@ interface PayableItemInterface {
    *   - formalize this in some interface, e.g. PayableItem
    */
   public static function createFromPaymentTempStore(string $uuid);
+
+  /**
+   * Deletes a payable from Shared Temp Store.
+   *
+   * @param string $uuid
+   *   A UUID previously used to store data in the Shared Temp Store.
+   *
+   * @throws \Drupal\Core\TempStore\TempStoreException
+   */
+  public function deleteFromPaymentTempStore(string $uuid);
 
   /**
    * Set a value.

@@ -67,9 +67,8 @@ class PayableItem implements PayableItemInterface {
   public static function createFromPaymentTempStore(string $uuid) {
     $payable = new static(\Drupal::service('tempstore.shared'));
 
-    $temp_item = $payable->sharedTempStoreFactory->get('commerce_realex')->get(
-      $uuid
-    );
+    $temp_item = $payable->sharedTempStoreFactory
+      ->get('commerce_realex')->get($uuid);
 
     // @todo validate that the $temp_item['class'] matches __CLASS__
     foreach ($temp_item['values'] as $key => $value) {

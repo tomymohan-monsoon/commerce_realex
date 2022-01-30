@@ -65,12 +65,18 @@ class RealexHppResponse extends ControllerBase {
       $this->payableItemId = $payable_item_id;
       $this->paymentSharedTempStore = \Drupal::service('tempstore.shared')
         ->get('commerce_realex');
-      $payable_item_class = $this->paymentSharedTempStore->get(
-        $payable_item_id
-      )['class'];
-      $this->payableItem = $payable_item_class::createFromPaymentTempStore(
-        $payable_item_id
-      );
+      $payable_item = $this->paymentSharedTempStore->get($payable_item_id);
+
+      // Redirect to page stating link is invalid, if item not found.
+      if (empty($payable_item['class'])) {
+        \Drupal::logger('commerce_realex')
+          ->notice('Invalid Realex Payment link detected in "RealexHppResponse" class for item UUID "@uuid".', [
+            '@uuid' => $payable_item_id,
+          ]);
+        return $this->redirect('commerce_realex.link_invalid');
+      }
+
+      $this->payableItem = $payable_item['class']::createFromPaymentTempStore($payable_item_id);
     }
     catch (\Exception $e) {
       \Drupal::logger('commerce_realex')->error($e->getMessage());
@@ -119,13 +125,19 @@ class RealexHppResponse extends ControllerBase {
 
     // Retrieve object representing temporary record from
     // paymentSharedTempStore.
-    $payable_item_class = $this->paymentSharedTempStore->get(
-      $this->payableItemId
-    )['class'];
+    $payable_item = $this->paymentSharedTempStore->get($this->payableItemId);
+
+    // Redirect to page stating link is invalid, if item not found.
+    if (empty($payable_item['class'])) {
+      \Drupal::logger('commerce_realex')
+        ->notice('Invalid Realex Payment link detected in "RealexHppResponse" class for item UUID "@uuid".', [
+          '@uuid' => $this->payableItemId,
+        ]);
+      return $this->redirect('commerce_realex.link_invalid');
+    }
+
     /* @var \Drupal\commerce_realex\PayableItemInterface */
-    $this->payableItem = $payable_item_class::createFromPaymentTempStore(
-      $this->payableItemId
-    );
+    $this->payableItem = $payable_item['class']::createFromPaymentTempStore($this->payableItemId);
 
     // Check stuff is OK.
     if ($result == '00') {

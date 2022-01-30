@@ -18,9 +18,8 @@ class InvalidLinkController extends Controllerbase {
   public function invalidLink() {
     $block['message'] = [
       '#type' => 'item',
-      '#markup' => $this->t(
-        'The payment link that was used is either invalid, already used or expired.'
-      ),
+      '#markup' => $this->t('<p><strong>Your payment may have already been processed, but something went wrong. Please contact us.</strong><p>'
+        . '<p>The payment link that was used is either invalid, already used, or expired.</p>'),
     ];
     $build = [
       '#type' => 'container',

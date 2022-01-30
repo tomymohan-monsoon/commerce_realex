@@ -177,12 +177,16 @@ class LightboxCheckout extends OffsitePaymentGatewayBase {
       $this->payableItemId = $payable_item_id;
       $this->paymentSharedTempStore = \Drupal::service('tempstore.shared')
         ->get('commerce_realex');
-      $payable_item_class = $this->paymentSharedTempStore->get(
-        $payable_item_id
-      )['class'];
-      $this->payableItem = $payable_item_class::createFromPaymentTempStore(
-        $payable_item_id
-      );
+      $payable_item = $this->paymentSharedTempStore->get($payable_item_id);
+
+      // Throw exception, if item not found.
+      if (empty($payable_item['class'])) {
+        throw new PaymentGatewayException($this->t('Invalid Realex Payment link detected in "LightboxCheckout" class for item UUID "@uuid".', [
+          '@uuid' => $payable_item_id,
+        ]));
+      }
+
+      $this->payableItem = $payable_item['class']::createFromPaymentTempStore($payable_item_id);
     }
     catch (\Exception $e) {
       \Drupal::logger('commerce_realex')->error($e->getMessage());

@@ -64,14 +64,12 @@ class RealexPaymentForm extends FormBase {
       \Drupal::logger('commerce_realex')->error($e->getMessage());
     }
 
-    // payableItemID doesn't exist in Shared Temp Store => redirect to page
-    // stating link is invalid.
-    if ($this->payableItem === NULL) {
-      \Drupal::logger('commerce_realex')->notice(
-        'Invalid Realex Payment link detected: this->payableItem === NULL in RealexPaymentForm for $payable_item_id: @payable_item_id',
-        ['@payable_item_id' => $payable_item_id]
-      );
-
+    // Redirect to page stating link is invalid, if item not found.
+    if (empty($this->payableItem)) {
+      \Drupal::logger('commerce_realex')
+        ->notice('Invalid Realex Payment link detected in "RealexPaymentForm" class for item UUID "@uuid".', [
+          '@uuid' => $payable_item_id,
+        ]);
       return $this->redirect('commerce_realex.link_invalid');
     }
 

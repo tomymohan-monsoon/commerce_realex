@@ -1,0 +1,63 @@
+<?php
+
+/**
+ * @file
+ * Module file for the realex remote 3dsecure2 payment method..
+ */
+
+define('REALEX_REMOTE_3DS2_PAYMENT_METHOD_ID', 'realex_remote_3ds2');
+
+/**
+ * Implements hook_menu().
+ */
+function realex_remote_3ds2_menu() {
+  // Callback url after Global Payments payment is finished.
+  $items['commerce-realex/3dsecure2/terminal/complete'] = [
+    'page callback' => 'realex_remote_3ds2_checkout_complete',
+    'page arguments' => [],
+    'access callback' => TRUE,
+    'type' => MENU_CALLBACK,
+    'file' => 'includes/realex_remote_3ds2.inc',
+  ];
+
+  $items['admin/commerce/orders/%/commerce-realex/3dsecure2/terminal/prepare'] = [
+    'page callback' => 'realex_remote_3ds2_checkout_prepare',
+    'page arguments' => [3],
+    'access callback' => TRUE,
+    'type' => MENU_CALLBACK,
+    'file' => 'includes/realex_remote_3ds2.inc',
+  ];
+  return $items;
+}
+
+/**
+ * Implements hook_commerce_payment_method_info().
+ */
+function realex_remote_3ds2_commerce_payment_method_info() {
+  $payment_methods['realex_remote_3ds2'] = [
+    'title' => t('Global Payments Remote 3DSecure2'),
+    'description' => t('Integration with Global Payments using 3DSecure2.'),
+    'active' => TRUE,
+    'terminal' => TRUE,
+    'callbacks' => [
+      'settings_form' => 'realex_remote_3ds2_commerce_payment_method_settings_form',
+      'submit_form' => 'realex_remote_3ds2_commerce_payment_method_submit_form',
+      'submit_form_submit' => 'realex_remote_3ds2_commerce_payment_method_submit_form_submit',
+    ],
+    'file' => 'includes/realex_remote_3ds2.inc',
+  ];
+  return $payment_methods;
+}
+
+/**
+ * Implements hook_form_alter().
+ */
+function realex_remote_3ds2_form_alter(&$form, &$form_state, $form_id) {
+  if (
+    $form_id === 'commerce_payment_order_transaction_add_form' &&
+    !empty($form_state["payment_method"]["method_id"]) &&
+    $form_state["payment_method"]["method_id"] === 'realex_remote_3ds2'
+  ) {
+    $form['#action'] = 'commerce-realex/3dsecure2/terminal/prepare';
+  }
+}

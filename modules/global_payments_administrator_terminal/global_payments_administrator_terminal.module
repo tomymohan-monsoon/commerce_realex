@@ -1,0 +1,63 @@
+<?php
+
+/**
+ * @file
+ * Module file for the realex remote 3dsecure2 payment method..
+ */
+
+define('GLOBAL_PAYMENTS_ADMINISTRATOR_TERMINAL_PAYMENT_METHOD_ID', 'global_payments_administrator_terminal');
+
+/**
+ * Implements hook_menu().
+ */
+function global_payments_administrator_terminal_menu() {
+  // Callback url after Global Payments payment is finished.
+  $items['commerce-realex/3dsecure2/terminal/complete'] = [
+    'page callback' => 'global_payments_administrator_terminal_checkout_complete',
+    'page arguments' => [],
+    'access callback' => TRUE,
+    'type' => MENU_CALLBACK,
+    'file' => 'includes/global_payments_administrator_terminal.inc',
+  ];
+
+  $items['admin/commerce/orders/%/commerce-realex/3dsecure2/terminal/prepare'] = [
+    'page callback' => 'global_payments_administrator_terminal_checkout_prepare',
+    'page arguments' => [3],
+    'access callback' => TRUE,
+    'type' => MENU_CALLBACK,
+    'file' => 'includes/global_payments_administrator_terminal.inc',
+  ];
+  return $items;
+}
+
+/**
+ * Implements hook_commerce_payment_method_info().
+ */
+function global_payments_administrator_terminal_commerce_payment_method_info() {
+  $payment_methods['global_payments_administrator_terminal'] = [
+    'title' => t('Global Payments Administrator Terminal'),
+    'description' => t('Integration with Global Payments providing Administrator Redirect 3ds2 Terminal .'),
+    'active' => TRUE,
+    'terminal' => TRUE,
+    'callbacks' => [
+      'settings_form' => 'global_payments_administrator_terminal_commerce_payment_method_settings_form',
+      'submit_form' => 'global_payments_administrator_terminal_commerce_payment_method_submit_form',
+      'submit_form_submit' => 'global_payments_administrator_terminal_commerce_payment_method_submit_form_submit',
+    ],
+    'file' => 'includes/global_payments_administrator_terminal.inc',
+  ];
+  return $payment_methods;
+}
+
+/**
+ * Implements hook_form_alter().
+ */
+function global_payments_administrator_terminal_form_alter(&$form, &$form_state, $form_id) {
+  if (
+    $form_id === 'commerce_payment_order_transaction_add_form' &&
+    !empty($form_state["payment_method"]["method_id"]) &&
+    $form_state["payment_method"]["method_id"] === 'global_payments_administrator_terminal'
+  ) {
+    $form['#action'] = 'commerce-realex/3dsecure2/terminal/prepare';
+  }
+}

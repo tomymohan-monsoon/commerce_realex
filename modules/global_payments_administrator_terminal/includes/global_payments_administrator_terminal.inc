@@ -8,7 +8,7 @@
 /**
  * Build a settings form.
  */
-function realex_remote_3ds2_commerce_payment_method_settings_form($settings = NULL) {
+function global_payments_administrator_terminal_commerce_payment_method_settings_form($settings = NULL) {
   $form = [];
 
   // TODO: learn if we need any other fields than what follows.
@@ -60,7 +60,7 @@ function realex_remote_3ds2_commerce_payment_method_settings_form($settings = NU
  *
  * Set allowed credit card types.
  */
-function realex_remote_3ds2_commerce_payment_method_submit_form($payment_method, $pane_values, $checkout_pane, $order) {
+function global_payments_administrator_terminal_commerce_payment_method_submit_form($payment_method, $pane_values, $checkout_pane, $order) {
   $order_wrapper = entity_metadata_wrapper('commerce_order', $order);
   $profile = $order_wrapper->value();
   $profile_billing = $order_wrapper->commerce_customer_billing->value();
@@ -138,7 +138,7 @@ function realex_remote_3ds2_commerce_payment_method_submit_form($payment_method,
  * @return string
  *   It returns a form with action = endpoint.
  */
-function realex_remote_3ds2_checkout_prepare() {
+function global_payments_administrator_terminal_checkout_prepare() {
   // TODO: sanity check values?
   $post_vars = drupal_get_query_parameters($_POST);
   $timestamp = strftime('%Y%m%d%H%M%S');
@@ -155,7 +155,7 @@ function realex_remote_3ds2_checkout_prepare() {
   $form = [
     '#type' => 'form',
     '#action' => $post_vars["payment_details"]['remote_url'],
-    '#id' => 'realex_remote_3ds2_checkout_prepare',
+    '#id' => 'global_payments_administrator_terminal_checkout_prepare',
   ];
   $form['Prepare payment'] = [
     '#markup' => '<h1>' . t('Proceed to the payment.') .
@@ -206,7 +206,7 @@ function realex_remote_3ds2_checkout_prepare() {
 /**
  * Callback url for Realex.
  */
-function realex_remote_3ds2_checkout_complete() {
+function global_payments_administrator_terminal_checkout_complete() {
   // Pull out the response data.
   $response = [];
   foreach ($_POST as $key => $value) {
@@ -214,15 +214,15 @@ function realex_remote_3ds2_checkout_complete() {
     $key = strtolower($key);
     $response[$key] = $value;
   }
-  if (_realex_remote_3ds2_validate_callback($response)) {
+  if (_global_payments_administrator_terminal_validate_callback($response)) {
 
     if (!empty($response['commerce_order_id'])) {
       $order_id = $response['commerce_order_id'];
       $success = $response['result'] == '00';
       if ($success) {
         global $base_url;
-        $payment_method = commerce_payment_method_load(REALEX_REMOTE_3DS2_PAYMENT_METHOD_ID);
-        $transaction = commerce_payment_transaction_new(REALEX_REMOTE_3DS2_PAYMENT_METHOD_ID, $order_id);
+        $payment_method = commerce_payment_method_load(GLOBAL_PAYMENTS_ADMINISTRATOR_TERMINAL_PAYMENT_METHOD_ID);
+        $transaction = commerce_payment_transaction_new(GLOBAL_PAYMENTS_ADMINISTRATOR_TERMINAL_PAYMENT_METHOD_ID, $order_id);
         $charge = [];
         $charge['amount'] = $response['amount'];
         $charge['currency_code'] = $response['currency_code'];
@@ -231,21 +231,21 @@ function realex_remote_3ds2_checkout_complete() {
           $item = $key . ": " . $item;
         });
         $message = implode('<br>', $response);
-        realex_remote_3ds2_transaction($transaction, $payment_method, $charge, $message);
+        global_payments_administrator_terminal_transaction($transaction, $payment_method, $charge, $message);
         $order_url = $base_url . "/admin/commerce/orders/$order_id/payment";
-        watchdog('realex_remote_3ds2', 'Payment done: %message', ['%message' => $response['message']], WATCHDOG_INFO);
-        return _realex_remote_3ds2_redirect_back($order_url);
+        watchdog('global_payments_administrator_terminal', 'Payment done: %message', ['%message' => $response['message']], WATCHDOG_INFO);
+        return _global_payments_administrator_terminal_redirect_back($order_url);
       }
     }
   }
   else {
-    watchdog('realex_remote_3ds2', 'Possible attepmt of fraudulent payment callback invokation');
+    watchdog('global_payments_administrator_terminal', 'Possible attepmt of fraudulent payment callback invokation');
     return t('Payment not completed. Could not establish the authenticity of the caller.');
   }
 
   // Invalid response or failure.
   $message = t('We were unable to process your credit card payment; reason provided by bank: %message. If the problem persists, contact us to complete your order.', ['%message' => $response['message']]);
-  watchdog('realex_remote_3ds2', 'Payment failed: %message', ['%message' => $response['message']], WATCHDOG_WARNING);
+  watchdog('global_payments_administrator_terminal', 'Payment failed: %message', ['%message' => $response['message']], WATCHDOG_WARNING);
   return $message;
 
 }
@@ -253,7 +253,7 @@ function realex_remote_3ds2_checkout_complete() {
 /**
  * Save a transaction.
  */
-function realex_remote_3ds2_transaction($transaction, $payment_method, $charge, $message) {
+function global_payments_administrator_terminal_transaction($transaction, $payment_method, $charge, $message) {
   $transaction->instance_id = $payment_method['instance_id'];
   $transaction->amount = $charge['amount'];
   $transaction->currency_code = $charge['currency_code'];
@@ -266,7 +266,7 @@ function realex_remote_3ds2_transaction($transaction, $payment_method, $charge, 
 /**
  * Redirect back to given url on the website.
  */
-function _realex_remote_3ds2_redirect_back($url) {
+function _global_payments_administrator_terminal_redirect_back($url) {
   $output = '<style type="text/css">body {display: none;}</style>';
   $output .= '<script type="text/javascript"> window.location = "' . $url . '";</script>';
   print $output;
@@ -276,7 +276,7 @@ function _realex_remote_3ds2_redirect_back($url) {
 /**
  * A bit of validation for the callback.
  */
-function _realex_remote_3ds2_validate_callback($response) {
+function _global_payments_administrator_terminal_validate_callback($response) {
   if (
     !empty($response['result']) &&
     !empty($response['commerce_order_id']) &&

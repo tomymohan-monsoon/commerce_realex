@@ -4,8 +4,8 @@ namespace Drupal\commerce_realex\Controller;
 
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Url;
+use GlobalPayments\Api\ServiceConfigs\Gateways\GpEcomConfig;
 use GlobalPayments\Api\Services\HostedService;
-use GlobalPayments\Api\ServicesConfig;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -85,7 +85,7 @@ class RealexHppResponse extends ControllerBase {
     $realex_config = $this->payableItem->getValue('realex_config');
 
     // Configure client settings.
-    $config = new ServicesConfig();
+    $config = new GpEcomConfig();
     $config->merchantId = $realex_config['realex_merchant_id'];
     $config->accountId = $realex_config['realex_account'];
     $config->sharedSecret = $realex_config['realex_shared_secret'];
@@ -103,15 +103,11 @@ class RealexHppResponse extends ControllerBase {
         $result = $parsedResponse->responseCode;
         $globalPaymentsMessage = $parsedResponse->responseMessage;
         $responseValues = $parsedResponse->responseValues;
-        $clean_data = stripslashes($responseValues['SUPPLEMENTARY_DATA']);
-        $supplementary_data = json_decode($clean_data, FALSE);
       }
       else {
         $parsedResponse = $_POST;
         $result = $parsedResponse['RESULT'];
         $globalPaymentsMessage = $parsedResponse['MESSAGE'];
-        $clean_data = stripslashes($parsedResponse['SUPPLEMENTARY_DATA']);
-        $supplementary_data = json_decode($clean_data, FALSE);
         $authCode = $parsedResponse['AUTHCODE'];
       }
     }
@@ -121,7 +117,7 @@ class RealexHppResponse extends ControllerBase {
 
     // Get payable Item ID out of response supplementary data.
     // We sent this to Realex in the request JSON, expect to get it back.
-    $this->payableItemId = $supplementary_data->temporary_payable_item_id;
+    $this->payableItemId = $parsedResponse['TEMPORARY_PAYABLE_ITEM_ID'];
 
     // Retrieve object representing temporary record from
     // paymentSharedTempStore.

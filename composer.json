@@ -30,10 +30,6 @@
                     "composer/installers": "~1.0"
                 }
             }
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/annertech/php-sdk"
         }
     ],
     "require": {

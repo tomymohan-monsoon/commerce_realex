@@ -8,8 +8,8 @@ use GlobalPayments\Api\Entities\Enums\AddressType;
 use GlobalPayments\Api\Entities\Enums\HppVersion;
 use GlobalPayments\Api\Entities\HostedPaymentData;
 use GlobalPayments\Api\HostedPaymentConfig;
+use GlobalPayments\Api\ServiceConfigs\Gateways\GpEcomConfig;
 use GlobalPayments\Api\Services\HostedService;
-use GlobalPayments\Api\ServicesConfig;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -83,14 +83,9 @@ class RealexHppRequest extends ControllerBase {
     }
 
     $realex_config = $this->payableItem->getValue('realex_config');
-    $supplementary_data = [
-      'temporary_payable_item_id' => $this->payableItemId,
-      'HPP_CUSTOMER_FIRSTNAME' => $this->payableItem->getValue('given_name'),
-      'HPP_CUSTOMER_LASTNAME' => $this->payableItem->getValue('family_name'),
-    ];
 
     // Configure client, request and HPP settings.
-    $config = new ServicesConfig();
+    $config = new GpEcomConfig();
     $config->merchantId = $realex_config['realex_merchant_id'];
     $config->accountId = $realex_config['realex_account'];
     $config->sharedSecret = $realex_config['realex_shared_secret'];
@@ -110,9 +105,6 @@ class RealexHppRequest extends ControllerBase {
     // Making the assumption that we don't have a phone number as it is often
     // not captured.
     $hostedPaymentData->customerPhoneMobile = '';
-    $hostedPaymentData->supplementaryData = addslashes(
-      json_encode($supplementary_data)
-    );
     $hostedPaymentData->addressesMatch = FALSE;
     $hostedPaymentData->customerNumber = $this->payableItem->getValue(
       'payable_uid'
@@ -157,6 +149,9 @@ class RealexHppRequest extends ControllerBase {
         ->withHostedPaymentData($hostedPaymentData)
         ->withAddress($billingAddress, AddressType::BILLING)
         ->withDescription($order_id)
+        ->withSupplementaryData('TEMPORARY_PAYABLE_ITEM_ID', $this->payableItemId)
+        ->withSupplementaryData('HPP_CUSTOMER_FIRSTNAME', $this->payableItem->getValue('given_name'))
+        ->withSupplementaryData('HPP_CUSTOMER_LASTNAME', $this->payableItem->getValue('family_name'))
         ->serialize();
 
       $response = new Response();

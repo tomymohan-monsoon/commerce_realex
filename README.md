@@ -28,13 +28,10 @@ Installation
             "composer/installers": "~1.0"
         }
     }
-},
-{
-    "type": "vcs",
-    "url": "https://github.com/annertech/php-sdk"
 }
 ```
  - Then pull in the module through `composer require drupal/commerce_realex`
+ - It can be necessary to add the argument --with-all-dependencies (it is as of now, pulling the -dev version: `composer require 'drupal/commerce_realex:2.0.x-dev@dev'`)
  - Enable the module
  - Go to the payment methods settings page at admin/commerce/config/payment-gateways
  - Select "Add Payment Gateway" and add the Global Payments details

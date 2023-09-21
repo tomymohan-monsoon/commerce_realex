@@ -103,12 +103,15 @@ class RealexHppResponse extends ControllerBase {
         $result = $parsedResponse->responseCode;
         $globalPaymentsMessage = $parsedResponse->responseMessage;
         $responseValues = $parsedResponse->responseValues;
+        $authCode = $responseValues['AUTHCODE'];
+        $payableItemId = $responseValues['TEMPORARY_PAYABLE_ITEM_ID'];
       }
       else {
         $parsedResponse = $_POST;
         $result = $parsedResponse['RESULT'];
         $globalPaymentsMessage = $parsedResponse['MESSAGE'];
         $authCode = $parsedResponse['AUTHCODE'];
+        $payableItemId = $parsedResponse['TEMPORARY_PAYABLE_ITEM_ID'];
       }
     }
     catch (\Exception $e) {
@@ -117,7 +120,7 @@ class RealexHppResponse extends ControllerBase {
 
     // Get payable Item ID out of response supplementary data.
     // We sent this to Realex in the request JSON, expect to get it back.
-    $this->payableItemId = $parsedResponse['TEMPORARY_PAYABLE_ITEM_ID'];
+    $this->payableItemId = $payableItemId;
 
     // Retrieve object representing temporary record from
     // paymentSharedTempStore.
@@ -248,13 +251,22 @@ class RealexHppResponse extends ControllerBase {
     \Drupal::logger('realex redirect')->notice('doing lightbox redirect');
 
     // We'll make Lightbox the default for now.
+    if ($success) {
+      return $this->redirect(
+        $callback,
+        [
+          'commerce_order' => $this->payableItem->getValue('commerce_order_id'),
+          'step' => 'payment',
+        ],
+        ['query' => ['payable_item_id' => $this->payableItemId]]
+      );
+    }
+
     return $this->redirect(
       $callback,
       [
-        'commerce_order' => $this->payableItem->getValue('commerce_order_id'),
-        'step' => 'payment',
-      ],
-      ['query' => ['payable_item_id' => $this->payableItemId]]
+        'payable_item_id' => $this->payableItemId,
+      ]
     );
   }
 
